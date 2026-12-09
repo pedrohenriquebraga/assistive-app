@@ -9,6 +9,8 @@ import androidx.fragment.app.Fragment
 import com.eitalab.objectdetection.Home
 import com.eitalab.objectdetection.databinding.FragmentSettingsBinding
 import com.eitalab.objectdetection.src.services.StorageService
+import com.eitalab.objectdetection.src.tensorflow.MlModelInfo
+import com.eitalab.objectdetection.src.tensorflow.ModelManager
 
 class SettingsFragment : Fragment() {
 
@@ -16,6 +18,13 @@ class SettingsFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val storage by lazy { StorageService(requireContext()) }
+    private val modelManager by lazy { ModelManager.getInstance(requireContext()) }
+
+    private val modelListener: (MlModelInfo) -> Unit = { model ->
+        activity?.runOnUiThread {
+            updateSelectedModelUI(model)
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -28,6 +37,19 @@ class SettingsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        // Setup Model Selector
+        val openModelSelector = {
+            if (parentFragmentManager.findFragmentByTag(ModelSelectorBottomSheet.TAG) == null) {
+                ModelSelectorBottomSheet.newInstance()
+                    .show(parentFragmentManager, ModelSelectorBottomSheet.TAG)
+            }
+        }
+        binding.cardSelectModelSettings.setOnClickListener { openModelSelector() }
+        binding.btnChangeModelSettings.setOnClickListener { openModelSelector() }
+
+        modelManager.addListener(modelListener)
+        updateSelectedModelUI(modelManager.getSelectedModel())
 
         // Setup TTS Switch
         val isTtsEnabled = storage.getData("pref_tts_enabled", "true") == "true"
@@ -69,6 +91,13 @@ class SettingsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         updateBleStatus()
+        updateSelectedModelUI(modelManager.getSelectedModel())
+    }
+
+    private fun updateSelectedModelUI(model: MlModelInfo) {
+        if (_binding == null) return
+        binding.tvSelectedModelNameSettings.text = model.displayName
+        binding.tvSelectedModelFileSettings.text = "${model.fileName} • ${model.getFormattedSize()}"
     }
 
     fun updateBleStatus() {
@@ -85,6 +114,7 @@ class SettingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        modelManager.removeListener(modelListener)
         _binding = null
     }
 

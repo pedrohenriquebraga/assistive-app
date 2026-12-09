@@ -9,7 +9,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 class Utils {
-     fun capturedImageToBitmap(imageProxy: ImageProxy, tf: TensorflowController): Bitmap {
+    fun capturedImageToBitmap(imageProxy: ImageProxy, tf: TensorflowController): Bitmap {
         val bitmap = imageProxy.toBitmap()
         val rotatedBitmap = tf.rotateBitmap(bitmap, imageProxy.imageInfo.rotationDegrees)
         imageProxy.close()
@@ -33,15 +33,17 @@ class Utils {
     }
 
     fun getModelFileFromAssets(fileName: String, filesDir: File, assets: AssetManager): File {
-        val file = File(filesDir, fileName)
-        if (file.exists()) {
+        val safeLocalName = fileName.replace("/", "_")
+        val file = File(filesDir, safeLocalName)
+        if (file.exists() && file.length() > 0L) {
             return file
         }
 
+        val tempFile = File(filesDir, "$safeLocalName.tmp")
         try {
             assets.open(fileName).use { inputStream ->
-                FileOutputStream(file).use { outputStream ->
-                    val buffer = ByteArray(4 * 1024)
+                FileOutputStream(tempFile).use { outputStream ->
+                    val buffer = ByteArray(16 * 1024)
                     var read: Int
                     while (inputStream.read(buffer).also { read = it } != -1) {
                         outputStream.write(buffer, 0, read)
@@ -49,8 +51,13 @@ class Utils {
                     outputStream.flush()
                 }
             }
+            if (file.exists()) {
+                file.delete()
+            }
+            tempFile.renameTo(file)
         } catch (e: IOException) {
-            Log.e("MainActivity", "Error copying model from assets", e)
+            Log.e("Utils", "Error copying model from assets: $fileName", e)
+            tempFile.delete()
         }
         return file
     }

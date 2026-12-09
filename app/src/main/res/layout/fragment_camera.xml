@@ -49,35 +49,53 @@
                 app:tint="@color/white" />
         </FrameLayout>
 
-        <!-- Model Status Pill in Center -->
+        <!-- Model Selector Pill in Center -->
         <LinearLayout
             android:id="@+id/pillModelStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_pill_dark"
+            android:clickable="true"
+            android:contentDescription="Selecionar modelo de IA"
+            android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="10dp"
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@+id/btnSwitchCamera"
             app:layout_constraintStart_toEndOf="@+id/btnFlash"
             app:layout_constraintTop_toTopOf="parent">
 
             <View
+                android:id="@+id/viewModelStatusDot"
                 android:layout_width="8dp"
                 android:layout_height="8dp"
-                android:background="@drawable/bg_dot_green" />
+                android:background="@drawable/bg_dot_amber" />
 
             <TextView
                 android:id="@+id/tvModelStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Modelo pronto"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="170dp"
+                android:text="Carregando..."
                 android:textColor="@color/white"
                 android:textSize="12sp"
                 android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivModelDropdown"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="Abrir seletor de modelos"
+                android:src="@drawable/ic_arrow_drop_down"
+                app:tint="@color/tab_active_yellow" />
         </LinearLayout>
 
         <!-- Switch Camera Button -->

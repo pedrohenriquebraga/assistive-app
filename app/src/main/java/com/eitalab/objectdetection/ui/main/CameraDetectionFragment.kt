@@ -30,20 +30,28 @@ import com.eitalab.objectdetection.R
 import com.eitalab.objectdetection.databinding.FragmentCameraBinding
 import com.eitalab.objectdetection.src.services.HistoryRepository
 import com.eitalab.objectdetection.src.services.StorageService
+import com.eitalab.objectdetection.src.tensorflow.MlModelInfo
+import com.eitalab.objectdetection.src.tensorflow.ModelManager
 import com.eitalab.objectdetection.src.tensorflow.TensorflowController
 import com.eitalab.objectdetection.src.tensorflow.Utils
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
 
     private var _binding: FragmentCameraBinding? = null
     private val binding get() = _binding!!
 
+    @Volatile
     private var tf: TensorflowController? = null
+
     private val utils = Utils()
     private val cameraExecutor = Executors.newSingleThreadExecutor()
+    private val modelExecutor = Executors.newSingleThreadExecutor()
+    private val modelLoadGeneration = AtomicInteger(0)
+
     private lateinit var cameraProviderFuture: ListenableFuture<ProcessCameraProvider>
     private var cameraProvider: ProcessCameraProvider? = null
     private var capturedImage: Bitmap? = null
@@ -57,6 +65,15 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
 
     private val historyRepo by lazy { HistoryRepository.getInstance(requireContext()) }
     private val storage by lazy { StorageService(requireContext()) }
+    private val modelManager by lazy { ModelManager.getInstance(requireContext()) }
+
+    private val modelChangeListener: (MlModelInfo) -> Unit = { selectedModel ->
+        activity?.runOnUiThread {
+            if (_binding != null) {
+                loadModelAsync(selectedModel, showFeedback = true)
+            }
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -72,7 +89,81 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
         textToSpeech = TextToSpeech(requireContext(), this)
         setupDetectButton()
         setupControlButtons()
+        setupModelSelectorPill()
+
+        modelManager.addListener(modelChangeListener)
         initCamera()
+        loadModelAsync(modelManager.getSelectedModel(), showFeedback = false)
+    }
+
+    private fun setupModelSelectorPill() {
+        binding.pillModelStatus.setOnClickListener {
+            if (parentFragmentManager.findFragmentByTag(ModelSelectorBottomSheet.TAG) == null) {
+                ModelSelectorBottomSheet.newInstance()
+                    .show(parentFragmentManager, ModelSelectorBottomSheet.TAG)
+            }
+        }
+    }
+
+    private fun loadModelAsync(modelInfo: MlModelInfo, showFeedback: Boolean) {
+        if (_binding == null) return
+
+        val generation = modelLoadGeneration.incrementAndGet()
+        binding.viewModelStatusDot.setBackgroundResource(R.drawable.bg_dot_amber)
+        binding.tvModelStatus.text = "Carregando..."
+
+        val appContext = requireContext().applicationContext
+        modelExecutor.execute {
+            try {
+                val modelFile = utils.getModelFileFromAssets(
+                    modelInfo.assetPath,
+                    appContext.filesDir,
+                    appContext.assets
+                )
+                val newController = TensorflowController(modelFile)
+
+                if (generation != modelLoadGeneration.get() || !isAdded) {
+                    newController.close()
+                    return@execute
+                }
+
+                val oldController = tf
+                tf = newController
+                oldController?.close()
+
+                activity?.runOnUiThread {
+                    if (_binding == null || generation != modelLoadGeneration.get()) return@runOnUiThread
+
+                    if (newController.started) {
+                        binding.viewModelStatusDot.setBackgroundResource(R.drawable.bg_dot_green)
+                        binding.tvModelStatus.text = modelInfo.shortName
+                        if (showFeedback) {
+                            binding.cardDetectionResult.visibility = View.GONE
+                            Toast.makeText(
+                                requireContext(),
+                                "Modelo alterado: ${modelInfo.displayName}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else {
+                        binding.viewModelStatusDot.setBackgroundResource(R.drawable.bg_dot_amber)
+                        binding.tvModelStatus.text = "Erro no modelo"
+                        Toast.makeText(
+                            requireContext(),
+                            "Falha ao carregar ${modelInfo.displayName}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("CameraFragment", "Erro ao trocar modelo (${modelInfo.fileName}): ${e.message}", e)
+                activity?.runOnUiThread {
+                    if (_binding == null) return@runOnUiThread
+                    binding.viewModelStatusDot.setBackgroundResource(R.drawable.bg_dot_amber)
+                    binding.tvModelStatus.text = "Erro no modelo"
+                }
+            }
+        }
     }
 
     private fun setupControlButtons() {
@@ -121,7 +212,6 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
             return
         }
 
-        // Se o flash estiver ativado, desligue-o antes de alternar
         if (isTorchOn) {
             camera?.cameraControl?.enableTorch(false)
             isTorchOn = false
@@ -181,7 +271,12 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
         binding.btDetect.setOnClickListener {
             val image = capturedImage
             val controller = tf
-            if (image != null && controller != null) {
+            if (controller == null || !controller.started) {
+                Toast.makeText(requireContext(), "Aguarde o modelo de IA carregar...", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            if (image != null) {
                 val detections = controller.detect(image)
                 if (detections != null && detections.isNotEmpty()) {
                     val best = detections.first()
@@ -189,10 +284,8 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
                     val confidencePct = best.confidencePercent
 
                     activity?.runOnUiThread {
-                        // Atualiza overlay no Canvas
                         binding.detectionOverlay.setResults(detections)
 
-                        // Atualiza card flutuante na tela da câmera
                         binding.cardDetectionResult.visibility = View.VISIBLE
                         binding.tvDetectedObjectTitle.text = localizedLabel
                         binding.tvDetectedObjectConfidence.text = "Detectado com $confidencePct% de precisão"
@@ -201,19 +294,15 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
                         }
                     }
 
-                    // Salva no repositório de histórico com nome traduzido
                     historyRepo.addDetection(localizedLabel, best.confidence)
 
-                    // Envia para o Bluetooth se conectado
                     val homeActivity = activity as? Home
                     if (homeActivity?.isDeviceConnected == true) {
                         homeActivity.bluetoothService?.sendMessage("Objeto $localizedLabel detectado com $confidencePct%\n")
                     }
 
-                    // Feedback por Voz (TTS)
                     speakDetected(localizedLabel)
 
-                    // Feedback por Vibração
                     val isVibrationEnabled = storage.getData("pref_vibration_enabled", "true") == "true"
                     if (isVibrationEnabled) {
                         triggerVibration()
@@ -248,20 +337,13 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
 
     private fun initCamera() {
         try {
-            val modelFile = utils.getModelFileFromAssets(
-                "mobile_net_v3_small_300x300.tflite",
-                requireContext().filesDir,
-                requireContext().assets
-            )
-            tf = TensorflowController(modelFile)
-
             cameraProviderFuture = ProcessCameraProvider.getInstance(requireContext())
             cameraProviderFuture.addListener({
                 cameraProvider = cameraProviderFuture.get()
                 bindPreview()
             }, ContextCompat.getMainExecutor(requireContext()))
         } catch (e: Exception) {
-            Log.e("CameraFragment", "Erro ao inicializar camera/modelo: ${e.message}")
+            Log.e("CameraFragment", "Erro ao inicializar câmera: ${e.message}")
         }
     }
 
@@ -283,7 +365,7 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
                 it.setAnalyzer(cameraExecutor) { imageProxy ->
                     try {
                         val controller = tf
-                        if (controller != null) {
+                        if (controller != null && controller.started) {
                             capturedImage = utils.capturedImageToBitmap(imageProxy, controller)
                         }
                     } catch (e: Exception) {
@@ -337,8 +419,12 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        modelManager.removeListener(modelChangeListener)
+        modelLoadGeneration.incrementAndGet()
         cameraProvider?.unbindAll()
         camera = null
+        tf?.close()
+        tf = null
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
@@ -348,6 +434,7 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         super.onDestroy()
         cameraExecutor.shutdown()
+        modelExecutor.shutdown()
     }
 
     companion object {

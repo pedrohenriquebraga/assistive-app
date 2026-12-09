@@ -8,16 +8,36 @@ import android.view.View
 object ObjectLabelTranslator {
     private val translations = mapOf(
         "bed" to "Cama",
+        "cama" to "Cama",
+        "bus_stops" to "Ponto de ônibus",
+        "pontos de ônibus" to "Ponto de ônibus",
         "cat" to "Gato",
+        "gatos" to "Gato",
         "chair" to "Cadeira",
+        "cadeiras" to "Cadeira",
+        "closets" to "Armário",
+        "armários" to "Armário",
         "couch" to "Sofá",
+        "sofás" to "Sofá",
+        "crosswalks" to "Faixa de pedestre",
+        "faixas de pedestre" to "Faixa de pedestre",
         "dog" to "Cachorro",
+        "cachorros" to "Cachorro",
         "door" to "Porta",
+        "portas" to "Porta",
+        "fridges" to "Geladeira",
+        "geladeiras" to "Geladeira",
         "person" to "Pessoa",
+        "pessoas" to "Pessoa",
         "stair" to "Escada",
+        "escadas" to "Escada",
         "table" to "Mesa",
+        "mesas" to "Mesa",
+        "trees" to "Árvore",
+        "árvores" to "Árvore",
         "tv" to "Televisão",
-        "vehicle" to "Veículo"
+        "vehicle" to "Veículo",
+        "veículos" to "Veículo"
     )
 
     fun translate(label: String): String {
