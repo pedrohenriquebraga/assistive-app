@@ -37,61 +37,9 @@ class TensorflowController(private var modelFile: File) {
     private var outputDataType: DataType = DataType.FLOAT32
     private var labels: List<String> = emptyList()
 
-    private val classes11 = listOf(
-        "bed",
-        "cat",
-        "chair",
-        "couch",
-        "dog",
-        "door",
-        "person",
-        "stair",
-        "table",
-        "tv",
-        "vehicle"
-    )
-
-    private val classes16 = listOf(
-        "cama",
-        "pontos de ônibus",
-        "gatos",
-        "cadeiras",
-        "armários",
-        "sofás",
-        "faixas de pedestre",
-        "cachorros",
-        "portas",
-        "geladeiras",
-        "pessoas",
-        "escadas",
-        "mesas",
-        "árvores",
-        "tv",
-        "veículos"
-    )
-
-    private val classes17 = listOf(
-        "cama",
-        "pontos de ônibus",
-        "gatos",
-        "cadeiras",
-        "armários",
-        "sofás",
-        "faixas de pedestre",
-        "cachorros",
-        "portas",
-        "geladeiras",
-        "pessoas",
-        "escadas",
-        "mesas",
-        "null",
-        "árvores",
-        "tv",
-        "veículos"
-    )
-
     private val utils = Utils()
-    var minConf: Float = 0.80f
+    var minConf: Float = 0.5f
+    var minPctSuperiority: Float = 0.60f
 
     init {
         initTensorflow()
@@ -138,7 +86,17 @@ class TensorflowController(private var modelFile: File) {
     }
 
     private fun resolveLabels(): List<String> {
-        // 1. Tenta extrair labels embarcados nos metadados do .tflite, caso existam
+        try {
+            val labelFile = File(modelFile.parentFile, "labels.txt")
+            if (labelFile.exists()) {
+                val lines = labelFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (lines.isNotEmpty()) {
+                    return lines
+                }
+            }
+        } catch (_: Exception) {
+        }
+
         try {
             FileInputStream(modelFile).use { fis ->
                 val channel = fis.channel
@@ -159,13 +117,7 @@ class TensorflowController(private var modelFile: File) {
         } catch (_: Exception) {
         }
 
-        // 2. Fallback para listas conhecidas do projeto conforme número de classes
-        return when (numClasses) {
-            11 -> classes11
-            16 -> classes16
-            17 -> classes17
-            else -> emptyList()
-        }
+        return emptyList()
     }
 
     fun detect(imgInput: Bitmap): MutableList<DetectionResult>? {
@@ -194,20 +146,35 @@ class TensorflowController(private var modelFile: File) {
 
             val probabilities = normalizeProbabilities(rawOutputs)
 
-            val detections = mutableListOf<DetectionResult>()
+            val allDetections = mutableListOf<DetectionResult>()
             for (i in probabilities.indices) {
                 val score = probabilities[i]
-                if (score >= minConf) {
-                    val label = labels.getOrNull(i) ?: "Classe $i"
-                    if (label.equals("null", ignoreCase = true)) continue
-                    detections.add(DetectionResult(label, score))
-                }
+                val label = labels.getOrNull(i) ?: "Classe $i"
+                if (label.equals("null", ignoreCase = true)) continue
+                allDetections.add(DetectionResult(label, score))
             }
 
-            detections.sortByDescending { data -> data.confidence }
+            allDetections.sortByDescending { data -> data.confidence }
 
-            return if (detections.isNotEmpty()) {
-                mutableListOf(detections.first())
+            if (allDetections.isEmpty()) return mutableListOf()
+
+            val top1 = allDetections[0]
+            val top2Score = if (allDetections.size > 1) allDetections[1].confidence else 0f
+
+            val pctSuperiority = if (top2Score > 0f) {
+                (top1.confidence - top2Score) / top2Score
+            } else {
+                1.0f
+            }
+
+            val pctSuperiorityDisplay = (pctSuperiority * 100).toInt()
+            Log.d(
+                "TensorflowController",
+                "Top 1: ${top1.label} (${(top1.confidence * 100).toInt()}%), Top 2: $top2Score (${(top2Score * 100).toInt()}%), Vantagem: $pctSuperiorityDisplay% (Mínima: ${(minPctSuperiority * 100).toInt()}%)"
+            )
+
+            return if (top1.confidence >= minConf && pctSuperiority >= minPctSuperiority) {
+                mutableListOf(top1)
             } else {
                 mutableListOf()
             }
@@ -216,7 +183,7 @@ class TensorflowController(private var modelFile: File) {
 
     private fun normalizeProbabilities(values: FloatArray): FloatArray {
         if (values.isEmpty()) return values
-        val needsSoftmax = values.any { it < 0f || it > 1f }
+        val needsSoftmax = values.any { it !in 0f..1f }
         if (!needsSoftmax) return values
 
         val maxLogit = values.maxOrNull() ?: 0f

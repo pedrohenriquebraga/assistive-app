@@ -313,7 +313,7 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
                         binding.cardDetectionResult.visibility = View.GONE
                         Toast.makeText(
                             requireContext(),
-                            "Nenhum objeto identificado com mais de 80% de certeza. Centralize e aproxime o objeto.",
+                            "Nenhum objeto identificado",
                             Toast.LENGTH_LONG
                         ).show()
                     }

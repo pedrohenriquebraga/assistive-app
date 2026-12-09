@@ -25,10 +25,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.eitalab.objectdetection.databinding.MainActivityBinding
 import com.eitalab.objectdetection.src.services.BluetoothService
+import com.eitalab.objectdetection.src.tensorflow.MlModelInfo
+import com.eitalab.objectdetection.src.tensorflow.ModelManager
 import com.eitalab.objectdetection.src.tensorflow.TensorflowController
 import com.eitalab.objectdetection.src.tensorflow.Utils
 import com.google.common.util.concurrent.ListenableFuture
-import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
@@ -36,11 +37,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var tf: TensorflowController
     private lateinit var bluetoothService: BluetoothService
     private val utils = Utils()
+    private val modelManager by lazy { ModelManager.getInstance(this) }
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private lateinit var binding: MainActivityBinding
     private lateinit var cameraProviderFuture: ListenableFuture<ProcessCameraProvider>
     private lateinit var cameraProvider: ProcessCameraProvider
-    private lateinit var modelFile: File
     private lateinit var capturedImage: Bitmap
     private lateinit var camera: Camera
 
@@ -50,6 +51,10 @@ class MainActivity : ComponentActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val defaultAssistiveDeviceName = "Assistive Device"
+
+    private val modelChangeListener: (MlModelInfo) -> Unit = { selectedModel ->
+        loadModel(selectedModel)
+    }
 
     @SuppressLint("MissingPermission")
     private val requestMultiplePermissionsLauncher =
@@ -131,9 +136,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun loadModel(modelInfo: MlModelInfo) {
+        Executors.newSingleThreadExecutor().execute {
+            try {
+                val file = utils.getModelFileFromAssets(modelInfo.assetPath, filesDir, assets)
+                val newController = TensorflowController(file)
+                val oldController = if (::tf.isInitialized) tf else null
+                tf = newController
+                oldController?.close()
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Erro ao carregar modelo (${modelInfo.fileName}): ${e.message}", e)
+            }
+        }
+    }
+
     private fun initCamera() {
-        modelFile = utils.getModelFileFromAssets("mobile_net_v3_small_300x300.tflite", filesDir, assets)
-        tf = TensorflowController(modelFile)
+        modelManager.addListener(modelChangeListener)
+        loadModel(modelManager.getSelectedModel())
+
         cameraProviderFuture = ProcessCameraProvider.getInstance(this)
         cameraProviderFuture.addListener({
             cameraProvider = cameraProviderFuture.get()
@@ -277,9 +297,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        modelManager.removeListener(modelChangeListener)
         mainHandler.removeCallbacksAndMessages(null)
         if (::bluetoothService.isInitialized) {
             bluetoothService.close()
+        }
+        if (::tf.isInitialized) {
+            tf.close()
         }
         cameraExecutor.shutdown()
     }

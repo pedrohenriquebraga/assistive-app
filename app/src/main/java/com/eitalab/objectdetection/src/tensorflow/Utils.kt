@@ -50,6 +50,9 @@ class Utils {
     }
 
     fun getModelFileFromAssets(fileName: String, filesDir: File, assets: AssetManager): File {
+        copyAssetToFilesDir("labels.txt", "labels.txt", filesDir, assets)
+        copyAssetToFilesDir("ml/labels.txt", "labels.txt", filesDir, assets)
+
         val safeLocalName = fileName.replace("/", "_")
         val file = File(filesDir, safeLocalName)
         if (file.exists() && file.length() > 0L) {
@@ -77,5 +80,17 @@ class Utils {
             tempFile.delete()
         }
         return file
+    }
+
+    private fun copyAssetToFilesDir(assetPath: String, targetFileName: String, filesDir: File, assets: AssetManager) {
+        val targetFile = File(filesDir, targetFileName)
+        try {
+            assets.open(assetPath).use { inputStream ->
+                FileOutputStream(targetFile).use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+            }
+        } catch (_: Exception) {
+        }
     }
 }

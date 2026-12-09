@@ -1,0 +1,11 @@
+bed
+cat
+chair
+couch
+dog
+door
+person
+stair
+table
+tv
+vehicle
