@@ -16,6 +16,23 @@ class Utils {
         return rotatedBitmap
     }
 
+    fun cropCenterSquare(bitmap: Bitmap, scale: Float = 0.70f): Bitmap {
+        val width = bitmap.width
+        val height = bitmap.height
+        val minDim = kotlin.math.min(width, height)
+        val size = (minDim * scale).toInt().coerceAtLeast(1)
+
+        val startX = (width - size) / 2
+        val startY = (height - size) / 2
+
+        val x = startX.coerceIn(0, width - 1)
+        val y = startY.coerceIn(0, height - 1)
+        val cropW = size.coerceAtMost(width - x)
+        val cropH = size.coerceAtMost(height - y)
+
+        return Bitmap.createBitmap(bitmap, x, y, cropW, cropH)
+    }
+
     fun cropCenter(bitmap: Bitmap, targetWidth: Int, targetHeight: Int): Bitmap {
         val width = bitmap.width
         val height = bitmap.height

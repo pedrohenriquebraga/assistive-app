@@ -36,7 +36,6 @@
         <activity
             android:name=".Home"
             android:exported="true"
-            android:label="@string/title_activity_home"
             android:theme="@style/Theme.ObjectDetection"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

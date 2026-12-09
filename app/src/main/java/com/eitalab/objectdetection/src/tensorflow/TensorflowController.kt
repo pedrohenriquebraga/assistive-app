@@ -90,7 +90,8 @@ class TensorflowController(private var modelFile: File) {
         "veículos"
     )
 
-    private val minConf = 0.1f
+    private val utils = Utils()
+    var minConf: Float = 0.80f
 
     init {
         initTensorflow()
@@ -236,7 +237,8 @@ class TensorflowController(private var modelFile: File) {
     private fun processImage(bitmap: Bitmap): TensorImage {
         val targetType = if (inputDataType == DataType.UINT8) DataType.UINT8 else DataType.FLOAT32
         val tensorImage = TensorImage(targetType)
-        tensorImage.load(bitmap)
+        val croppedBitmap = utils.cropCenterSquare(bitmap, 0.70f)
+        tensorImage.load(croppedBitmap)
 
         val imageProcessor = ImageProcessor.Builder()
             .add(ResizeOp(inputHeight, inputWidth, ResizeOp.ResizeMethod.BILINEAR))

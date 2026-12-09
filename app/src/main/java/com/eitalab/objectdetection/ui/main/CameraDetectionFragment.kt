@@ -308,7 +308,15 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
                         triggerVibration()
                     }
                 } else {
-                    Toast.makeText(requireContext(), "Nenhum objeto identificado com clareza.", Toast.LENGTH_SHORT).show()
+                    activity?.runOnUiThread {
+                        binding.detectionOverlay.clear()
+                        binding.cardDetectionResult.visibility = View.GONE
+                        Toast.makeText(
+                            requireContext(),
+                            "Nenhum objeto identificado com mais de 80% de certeza. Centralize e aproxime o objeto.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             } else {
                 Toast.makeText(requireContext(), "Aguarde a câmera inicializar...", Toast.LENGTH_SHORT).show()

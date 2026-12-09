@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
         binding.btDetect.setOnClickListener {
             if (::capturedImage.isInitialized) {
                 val detections = tf.detect(capturedImage)
-                if (detections != null) {
+                if (detections != null && detections.isNotEmpty()) {
                     runOnUiThread {
                         binding.detectionOverlay.setResults(detections)
                     }
@@ -118,6 +118,11 @@ class MainActivity : ComponentActivity() {
                         detections.forEach { detect ->
                             bluetoothService.sendMessage("Objeto ${detect.label} detectado com ${(detect.confidence * 100).toInt()}%\n")
                         }
+                    }
+                } else {
+                    runOnUiThread {
+                        binding.detectionOverlay.clear()
+                        Toast.makeText(this, "Nenhum objeto identificado", Toast.LENGTH_SHORT).show()
                     }
                 }
             } else {
