@@ -17,9 +17,23 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 
-class TensorflowController(private var modelFile: File) {
+data class BenchmarkInferenceOutput(
+    val top1Label: String?,
+    val top1Confidence: Float,
+    val filteredDetection: DetectionResult?,
+    val inferenceTimeNs: Long,
+    val totalTimeNs: Long
+)
+
+class TensorflowController(
+    private var modelFile: File,
+    numThreads: Int = DEFAULT_NUM_THREADS
+) {
+
+    val numThreads: Int = numThreads.coerceAtLeast(1)
 
     private var interpreter: TfInterpreter? = null
+    private var imageProcessor: ImageProcessor? = null
     private val lock = Any()
 
     @Volatile
@@ -37,9 +51,18 @@ class TensorflowController(private var modelFile: File) {
     private var outputDataType: DataType = DataType.FLOAT32
     private var labels: List<String> = emptyList()
 
+    val inputDataTypeName: String
+        get() = inputDataType.name
+    val outputDataTypeName: String
+        get() = outputDataType.name
+
     private val utils = Utils()
     var minConf: Float = 0.5f
     var minPctSuperiority: Float = 0.60f
+
+    companion object {
+        const val DEFAULT_NUM_THREADS = 4
+    }
 
     init {
         initTensorflow()
@@ -48,7 +71,7 @@ class TensorflowController(private var modelFile: File) {
     private fun initTensorflow() {
         val options = TfInterpreter.Options().apply {
             setRuntime(TfInterpreter.Options.TfLiteRuntime.PREFER_SYSTEM_OVER_APPLICATION)
-            setNumThreads(4)
+            setNumThreads(numThreads)
         }
         try {
             val createdInterpreter = TfInterpreter.create(modelFile, options)
@@ -72,12 +95,16 @@ class TensorflowController(private var modelFile: File) {
                 numClasses = outputShape[1]
             }
 
+            imageProcessor = ImageProcessor.Builder()
+                .add(ResizeOp(inputHeight, inputWidth, ResizeOp.ResizeMethod.BILINEAR))
+                .build()
+
             labels = resolveLabels()
             started = true
 
             Log.i(
                 "TensorflowController",
-                "Modelo ${modelFile.name} carregado. Input: ${inputShape.contentToString()} ($inputDataType), Output: ${outputShape.contentToString()} ($outputDataType)"
+                "Modelo ${modelFile.name} carregado ($numThreads threads). Input: ${inputShape.contentToString()} ($inputDataType), Output: ${outputShape.contentToString()} ($outputDataType)"
             )
         } catch (e: Exception) {
             started = false
@@ -121,11 +148,26 @@ class TensorflowController(private var modelFile: File) {
     }
 
     fun detect(imgInput: Bitmap): MutableList<DetectionResult>? {
+        val output = detectForBenchmark(imgInput, applyCenterCrop = true) ?: return null
+        return if (output.filteredDetection != null) {
+            mutableListOf(output.filteredDetection)
+        } else {
+            mutableListOf()
+        }
+    }
+
+    fun detectForBenchmark(
+        imgInput: Bitmap,
+        applyCenterCrop: Boolean = false
+    ): BenchmarkInferenceOutput? {
         synchronized(lock) {
             val activeInterpreter = interpreter
             if (!started || activeInterpreter == null) return null
 
-            val tensorImage = processImage(imgInput)
+            val totalStartNs = System.nanoTime()
+            val tensorImage = processImage(imgInput, applyCenterCrop)
+
+            val inferStartNs = System.nanoTime()
             val rawOutputs: FloatArray = try {
                 if (outputDataType == DataType.UINT8) {
                     val outputByte = ByteBuffer.allocateDirect(numClasses).order(ByteOrder.nativeOrder())
@@ -143,6 +185,7 @@ class TensorflowController(private var modelFile: File) {
                 Log.e("TensorflowController", "Erro na inferência: ${e.message}", e)
                 return null
             }
+            val inferEndNs = System.nanoTime()
 
             val probabilities = normalizeProbabilities(rawOutputs)
 
@@ -156,7 +199,17 @@ class TensorflowController(private var modelFile: File) {
 
             allDetections.sortByDescending { data -> data.confidence }
 
-            if (allDetections.isEmpty()) return mutableListOf()
+            val totalEndNs = System.nanoTime()
+
+            if (allDetections.isEmpty()) {
+                return BenchmarkInferenceOutput(
+                    top1Label = null,
+                    top1Confidence = 0f,
+                    filteredDetection = null,
+                    inferenceTimeNs = inferEndNs - inferStartNs,
+                    totalTimeNs = totalEndNs - totalStartNs
+                )
+            }
 
             val top1 = allDetections[0]
             val top2Score = if (allDetections.size > 1) allDetections[1].confidence else 0f
@@ -173,11 +226,19 @@ class TensorflowController(private var modelFile: File) {
                 "Top 1: ${top1.label} (${(top1.confidence * 100).toInt()}%), Top 2: $top2Score (${(top2Score * 100).toInt()}%), Vantagem: $pctSuperiorityDisplay% (Mínima: ${(minPctSuperiority * 100).toInt()}%)"
             )
 
-            return if (top1.confidence >= minConf && pctSuperiority >= minPctSuperiority) {
-                mutableListOf(top1)
+            val accepted = if (top1.confidence >= minConf && pctSuperiority >= minPctSuperiority) {
+                top1
             } else {
-                mutableListOf()
+                null
             }
+
+            return BenchmarkInferenceOutput(
+                top1Label = top1.label,
+                top1Confidence = top1.confidence,
+                filteredDetection = accepted,
+                inferenceTimeNs = inferEndNs - inferStartNs,
+                totalTimeNs = totalEndNs - totalStartNs
+            )
         }
     }
 
@@ -201,17 +262,25 @@ class TensorflowController(private var modelFile: File) {
         return exps
     }
 
-    private fun processImage(bitmap: Bitmap): TensorImage {
+    private fun processImage(bitmap: Bitmap, applyCenterCrop: Boolean): TensorImage {
         val targetType = if (inputDataType == DataType.UINT8) DataType.UINT8 else DataType.FLOAT32
         val tensorImage = TensorImage(targetType)
-        val croppedBitmap = utils.cropCenterSquare(bitmap, 0.70f)
-        tensorImage.load(croppedBitmap)
+        val preparedBitmap = if (applyCenterCrop) {
+            utils.cropCenterSquare(bitmap, 0.70f)
+        } else {
+            bitmap
+        }
+        tensorImage.load(preparedBitmap)
+        if (preparedBitmap !== bitmap && !preparedBitmap.isRecycled) {
+            preparedBitmap.recycle()
+        }
 
-        val imageProcessor = ImageProcessor.Builder()
+        val processor = imageProcessor ?: ImageProcessor.Builder()
             .add(ResizeOp(inputHeight, inputWidth, ResizeOp.ResizeMethod.BILINEAR))
             .build()
+            .also { imageProcessor = it }
 
-        return imageProcessor.process(tensorImage)
+        return processor.process(tensorImage)
     }
 
     fun rotateBitmap(bitmap: Bitmap, rotationDegrees: Int): Bitmap {
@@ -229,6 +298,7 @@ class TensorflowController(private var modelFile: File) {
             } catch (_: Exception) {
             }
             interpreter = null
+            imageProcessor = null
         }
     }
 }

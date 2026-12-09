@@ -1,5 +1,6 @@
 package com.eitalab.objectdetection.ui.main
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -11,6 +12,7 @@ import com.eitalab.objectdetection.databinding.FragmentSettingsBinding
 import com.eitalab.objectdetection.src.services.StorageService
 import com.eitalab.objectdetection.src.tensorflow.MlModelInfo
 import com.eitalab.objectdetection.src.tensorflow.ModelManager
+import com.eitalab.objectdetection.ui.benchmark.BenchmarkActivity
 
 class SettingsFragment : Fragment() {
 
@@ -47,6 +49,12 @@ class SettingsFragment : Fragment() {
         }
         binding.cardSelectModelSettings.setOnClickListener { openModelSelector() }
         binding.btnChangeModelSettings.setOnClickListener { openModelSelector() }
+
+        val openBenchmark = {
+            startActivity(Intent(requireContext(), BenchmarkActivity::class.java))
+        }
+        binding.cardBenchmarkSettings.setOnClickListener { openBenchmark() }
+        binding.btnOpenBenchmarkSettings.setOnClickListener { openBenchmark() }
 
         modelManager.addListener(modelListener)
         updateSelectedModelUI(modelManager.getSelectedModel())

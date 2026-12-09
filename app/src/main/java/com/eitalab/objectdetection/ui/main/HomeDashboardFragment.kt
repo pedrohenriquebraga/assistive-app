@@ -1,6 +1,6 @@
 package com.eitalab.objectdetection.ui.main
 
-import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -9,6 +9,7 @@ import androidx.fragment.app.Fragment
 import com.eitalab.objectdetection.Home
 import com.eitalab.objectdetection.databinding.FragmentHomeDashboardBinding
 import com.eitalab.objectdetection.src.services.HistoryRepository
+import com.eitalab.objectdetection.ui.benchmark.BenchmarkActivity
 
 class HomeDashboardFragment : Fragment() {
 
@@ -45,6 +46,12 @@ class HomeDashboardFragment : Fragment() {
         binding.btnConnectBle.setOnClickListener {
             (activity as? Home)?.triggerBleScan()
         }
+
+        val openBenchmark = {
+            startActivity(Intent(requireContext(), BenchmarkActivity::class.java))
+        }
+        binding.cardBenchmarkHome.setOnClickListener { openBenchmark() }
+        binding.btnOpenBenchmarkHome.setOnClickListener { openBenchmark() }
 
         historyRepo.addListener(historyListener)
         updateStats()

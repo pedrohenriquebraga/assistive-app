@@ -135,6 +135,8 @@ class ModelManager private constructor(context: Context) {
         return when {
             base.contains("mobile_net_v3_small", ignoreCase = true) -> "MobileNet V3 Small (300x300)"
             base.contains("efficientnet_320x320", ignoreCase = true) -> "EfficientNet Lite0 (320x320)"
+            base.contains("efficient_det_300x300", ignoreCase = true) -> "EfficientDet (300x300)"
+            base.contains("resnet_50_v2", ignoreCase = true) -> "ResNet-50 V2"
             else -> base.split("_", "-")
                 .filter { it.isNotBlank() }
                 .joinToString(" ") { token ->
@@ -149,7 +151,9 @@ class ModelManager private constructor(context: Context) {
         val base = fileName.removeSuffix(".tflite")
         return when {
             base.contains("mobile_net_v3", ignoreCase = true) -> "MobileNet V3"
+            base.contains("efficient_det", ignoreCase = true) -> "EfficientDet"
             base.contains("efficientnet", ignoreCase = true) -> "EfficientNet"
+            base.contains("resnet_50", ignoreCase = true) -> "ResNet-50 V2"
             else -> formatDisplayName(fileName).take(18)
         }
     }
