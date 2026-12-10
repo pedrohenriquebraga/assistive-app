@@ -1,18 +1,13 @@
 package com.eitalab.assistiveapp.ui.main
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.eitalab.assistiveapp.Home
 import com.eitalab.assistiveapp.databinding.FragmentSettingsBinding
 import com.eitalab.assistiveapp.src.services.StorageService
-import com.eitalab.assistiveapp.src.tensorflow.MlModelInfo
-import com.eitalab.assistiveapp.src.tensorflow.ModelManager
-import com.eitalab.assistiveapp.ui.benchmark.BenchmarkActivity
 
 class SettingsFragment : Fragment() {
 
@@ -20,13 +15,6 @@ class SettingsFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val storage by lazy { StorageService(requireContext()) }
-    private val modelManager by lazy { ModelManager.getInstance(requireContext()) }
-
-    private val modelListener: (MlModelInfo) -> Unit = { model ->
-        activity?.runOnUiThread {
-            updateSelectedModelUI(model)
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -40,24 +28,15 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Setup Model Selector
-        val openModelSelector = {
-            if (parentFragmentManager.findFragmentByTag(ModelSelectorBottomSheet.TAG) == null) {
-                ModelSelectorBottomSheet.newInstance()
-                    .show(parentFragmentManager, ModelSelectorBottomSheet.TAG)
-            }
+        // Setup App Version
+        try {
+            val packageInfo = requireContext().packageManager.getPackageInfo(requireContext().packageName, 0)
+            val versionName = packageInfo.versionName ?: "1.0"
+            val versionCode = packageInfo.longVersionCode
+            binding.tvAppVersion.text = "Versão $versionName (Build $versionCode)"
+        } catch (_: Exception) {
+            binding.tvAppVersion.text = "Versão 1.0"
         }
-        binding.cardSelectModelSettings.setOnClickListener { openModelSelector() }
-        binding.btnChangeModelSettings.setOnClickListener { openModelSelector() }
-
-        val openBenchmark = {
-            startActivity(Intent(requireContext(), BenchmarkActivity::class.java))
-        }
-        binding.cardBenchmarkSettings.setOnClickListener { openBenchmark() }
-        binding.btnOpenBenchmarkSettings.setOnClickListener { openBenchmark() }
-
-        modelManager.addListener(modelListener)
-        updateSelectedModelUI(modelManager.getSelectedModel())
 
         // Setup TTS Switch
         val isTtsEnabled = storage.getData("pref_tts_enabled", "true") == "true"
@@ -82,47 +61,10 @@ class SettingsFragment : Fragment() {
                 Toast.LENGTH_SHORT
             ).show()
         }
-
-        // BLE Connect Button
-        binding.btnBleScanConnect.setOnClickListener {
-            val home = activity as? Home
-            if (home?.isDeviceConnected == true) {
-                home.disconnectBle()
-            } else {
-                home?.triggerBleScan()
-            }
-        }
-
-        updateBleStatus()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        updateBleStatus()
-        updateSelectedModelUI(modelManager.getSelectedModel())
-    }
-
-    private fun updateSelectedModelUI(model: MlModelInfo) {
-        if (_binding == null) return
-        binding.tvSelectedModelNameSettings.text = model.displayName
-        binding.tvSelectedModelFileSettings.text = "${model.fileName} • ${model.getFormattedSize()}"
-    }
-
-    fun updateBleStatus() {
-        if (_binding == null) return
-        val isConnected = (activity as? Home)?.isDeviceConnected ?: false
-        if (isConnected) {
-            binding.tvBleStatusSettings.text = "Status: Conectado ao dispositivo"
-            binding.btnBleScanConnect.text = "Desconectar Dispositivo"
-        } else {
-            binding.tvBleStatusSettings.text = "Status: Desconectado"
-            binding.btnBleScanConnect.text = "Buscar e Conectar Dispositivo"
-        }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        modelManager.removeListener(modelListener)
         _binding = null
     }
 

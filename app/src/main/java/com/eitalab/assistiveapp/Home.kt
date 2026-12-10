@@ -24,7 +24,6 @@ import com.eitalab.assistiveapp.databinding.ActivityHomeBinding
 import com.eitalab.assistiveapp.src.services.BluetoothService
 import com.eitalab.assistiveapp.ui.main.HomeDashboardFragment
 import com.eitalab.assistiveapp.ui.main.SectionsPagerAdapter
-import com.eitalab.assistiveapp.ui.main.SettingsFragment
 
 class Home : AppCompatActivity() {
 
@@ -92,8 +91,7 @@ class Home : AppCompatActivity() {
         val tabEntries = listOf(
             Pair(binding.tabHome, binding.tabHomePill) to 0,
             Pair(binding.tabCamera, binding.tabCameraPill) to 1,
-            Pair(binding.tabHistory, binding.tabHistoryPill) to 2,
-            Pair(binding.tabSettings, binding.tabSettingsPill) to 3
+            Pair(binding.tabSettings, binding.tabSettingsPill) to 2
         )
 
         tabEntries.forEach { (views, pos) ->
@@ -122,30 +120,12 @@ class Home : AppCompatActivity() {
             binding.tabHomeLabel.setTextColor(colorInactiveWhite)
         }
 
-        // Tab 1: Câmera
-        if (position == 1) {
-            binding.tabCameraPill.setBackgroundResource(R.drawable.bg_tab_active)
-            binding.tabCameraIcon.imageTintList = ColorStateList.valueOf(colorActiveDark)
-            binding.tabCameraLabel.setTextColor(colorActiveDark)
-        } else {
-            binding.tabCameraPill.background = null
-            binding.tabCameraIcon.imageTintList = ColorStateList.valueOf(colorInactiveWhite)
-            binding.tabCameraLabel.setTextColor(colorInactiveWhite)
-        }
+        // Tab 1: Câmera (Center floating button)
+        binding.tabCameraPill.setBackgroundResource(R.drawable.bg_circle_yellow)
+        binding.tabCameraIcon.imageTintList = ColorStateList.valueOf(colorActiveDark)
 
-        // Tab 2: Histórico
+        // Tab 2: Ajustes
         if (position == 2) {
-            binding.tabHistoryPill.setBackgroundResource(R.drawable.bg_tab_active)
-            binding.tabHistoryIcon.imageTintList = ColorStateList.valueOf(colorActiveDark)
-            binding.tabHistoryLabel.setTextColor(colorActiveDark)
-        } else {
-            binding.tabHistoryPill.background = null
-            binding.tabHistoryIcon.imageTintList = ColorStateList.valueOf(colorInactiveWhite)
-            binding.tabHistoryLabel.setTextColor(colorInactiveWhite)
-        }
-
-        // Tab 3: Ajustes
-        if (position == 3) {
             binding.tabSettingsPill.setBackgroundResource(R.drawable.bg_tab_active)
             binding.tabSettingsIcon.imageTintList = ColorStateList.valueOf(colorActiveDark)
             binding.tabSettingsLabel.setTextColor(colorActiveDark)
@@ -271,7 +251,6 @@ class Home : AppCompatActivity() {
         supportFragmentManager.fragments.forEach { fragment ->
             when (fragment) {
                 is HomeDashboardFragment -> fragment.updateBleStatus()
-                is SettingsFragment -> fragment.updateBleStatus()
             }
         }
     }

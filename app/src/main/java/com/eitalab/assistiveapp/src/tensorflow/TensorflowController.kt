@@ -271,16 +271,19 @@ class TensorflowController(
             bitmap
         }
         tensorImage.load(preparedBitmap)
-        if (applyCenterCrop && preparedBitmap != bitmap) {
-            preparedBitmap.recycle()
-        }
 
         val processor = imageProcessor ?: ImageProcessor.Builder()
             .add(ResizeOp(inputHeight, inputWidth, ResizeOp.ResizeMethod.BILINEAR))
             .build()
             .also { imageProcessor = it }
 
-        return processor.process(tensorImage)
+        val processedTensorImage = processor.process(tensorImage)
+
+        if (applyCenterCrop && preparedBitmap != bitmap && !preparedBitmap.isRecycled) {
+            preparedBitmap.recycle()
+        }
+
+        return processedTensorImage
     }
 
     fun rotateBitmap(bitmap: Bitmap, rotationDegrees: Int): Bitmap {

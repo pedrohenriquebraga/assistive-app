@@ -28,7 +28,6 @@ import androidx.fragment.app.Fragment
 import com.eitalab.assistiveapp.Home
 import com.eitalab.assistiveapp.R
 import com.eitalab.assistiveapp.databinding.FragmentCameraBinding
-import com.eitalab.assistiveapp.src.services.HistoryRepository
 import com.eitalab.assistiveapp.src.services.StorageService
 import com.eitalab.assistiveapp.src.tensorflow.MlModelInfo
 import com.eitalab.assistiveapp.src.tensorflow.ModelManager
@@ -63,7 +62,6 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
     private var textToSpeech: TextToSpeech? = null
     private var isTtsReady = false
 
-    private val historyRepo by lazy { HistoryRepository.getInstance(requireContext()) }
     private val storage by lazy { StorageService(requireContext()) }
     private val modelManager by lazy { ModelManager.getInstance(requireContext()) }
 
@@ -269,15 +267,26 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
 
     private fun setupDetectButton() {
         binding.btDetect.setOnClickListener {
-            val image = capturedImage
+            val imageCopy = synchronized(this) {
+                capturedImage?.let {
+                    if (!it.isRecycled) it.copy(Bitmap.Config.ARGB_8888, true) else null
+                }
+            }
             val controller = tf
             if (controller == null || !controller.started) {
                 Toast.makeText(requireContext(), "Aguarde o modelo de IA carregar...", Toast.LENGTH_SHORT).show()
+                imageCopy?.recycle()
                 return@setOnClickListener
             }
 
-            if (image != null) {
-                val detections = controller.detect(image)
+            if (imageCopy != null) {
+                val detections = try {
+                    controller.detect(imageCopy)
+                } finally {
+                    if (!imageCopy.isRecycled) {
+                        imageCopy.recycle()
+                    }
+                }
                 if (detections != null && detections.isNotEmpty()) {
                     val best = detections.first()
                     val localizedLabel = best.localizedLabel
@@ -293,8 +302,6 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
                             speakDetected(localizedLabel)
                         }
                     }
-
-                    historyRepo.addDetection(localizedLabel, best.confidence)
 
                     val homeActivity = activity as? Home
                     if (homeActivity?.isDeviceConnected == true) {
@@ -375,8 +382,10 @@ class CameraDetectionFragment : Fragment(), TextToSpeech.OnInitListener {
                         val controller = tf
                         if (controller != null && controller.started) {
                             val newBitmap = utils.capturedImageToBitmap(imageProxy, controller)
-                            capturedImage?.recycle()
-                            capturedImage = newBitmap
+                            synchronized(this) {
+                                capturedImage?.let { if (!it.isRecycled) it.recycle() }
+                                capturedImage = newBitmap
+                            }
                         }
                     } catch (e: Exception) {
                         Log.e("ImageAnalyzer", "Erro ao processar frame: ${e.message}")

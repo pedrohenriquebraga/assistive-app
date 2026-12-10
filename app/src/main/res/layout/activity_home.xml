@@ -43,9 +43,9 @@
             android:clipToPadding="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:weightSum="4">
+            android:weightSum="3">
 
-            <!-- Tab 1: Início -->
+            <!-- Tab 0: Início -->
             <FrameLayout
                 android:id="@+id/tab_home"
                 android:layout_width="0dp"
@@ -58,10 +58,9 @@
 
                 <LinearLayout
                     android:id="@+id/tab_home_pill"
-                    android:layout_width="84dp"
+                    android:layout_width="64dp"
                     android:layout_height="64dp"
-                    android:layout_gravity="center_horizontal|bottom"
-                    android:layout_marginBottom="4dp"
+                    android:layout_gravity="center"
                     android:gravity="center"
                     android:orientation="vertical">
 
@@ -85,7 +84,7 @@
                 </LinearLayout>
             </FrameLayout>
 
-            <!-- Tab 2: Câmera -->
+            <!-- Center Tab / Action: Câmera (Big Floating Yellow Button) -->
             <FrameLayout
                 android:id="@+id/tab_camera"
                 android:layout_width="0dp"
@@ -96,76 +95,27 @@
                 android:clipToPadding="false"
                 android:focusable="true">
 
-                <LinearLayout
+                <FrameLayout
                     android:id="@+id/tab_camera_pill"
-                    android:layout_width="84dp"
+                    android:layout_width="64dp"
                     android:layout_height="64dp"
-                    android:layout_gravity="center_horizontal|bottom"
-                    android:layout_marginBottom="4dp"
-                    android:gravity="center"
-                    android:orientation="vertical">
+                    android:layout_gravity="center"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_circle_yellow"
+                    android:elevation="8dp">
 
                     <ImageView
                         android:id="@+id/tab_camera_icon"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
                         android:contentDescription="Câmera"
                         android:src="@drawable/ic_tab_camera"
-                        app:tint="@color/tab_inactive_white" />
-
-                    <TextView
-                        android:id="@+id/tab_camera_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="Câmera"
-                        android:textColor="@color/tab_inactive_white"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                        app:tint="@color/tab_active_dark" />
+                </FrameLayout>
             </FrameLayout>
 
-            <!-- Tab 3: Histórico -->
-            <FrameLayout
-                android:id="@+id/tab_history"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:focusable="true">
-
-                <LinearLayout
-                    android:id="@+id/tab_history_pill"
-                    android:layout_width="84dp"
-                    android:layout_height="64dp"
-                    android:layout_gravity="center_horizontal|bottom"
-                    android:layout_marginBottom="4dp"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/tab_history_icon"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:contentDescription="Histórico"
-                        android:src="@drawable/ic_tab_history"
-                        app:tint="@color/tab_inactive_white" />
-
-                    <TextView
-                        android:id="@+id/tab_history_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="Histórico"
-                        android:textColor="@color/tab_inactive_white"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </FrameLayout>
-
-            <!-- Tab 4: Ajustes -->
+            <!-- Tab 2: Ajustes -->
             <FrameLayout
                 android:id="@+id/tab_settings"
                 android:layout_width="0dp"
@@ -178,10 +128,9 @@
 
                 <LinearLayout
                     android:id="@+id/tab_settings_pill"
-                    android:layout_width="84dp"
+                    android:layout_width="64dp"
                     android:layout_height="64dp"
-                    android:layout_gravity="center_horizontal|bottom"
-                    android:layout_marginBottom="4dp"
+                    android:layout_gravity="center"
                     android:gravity="center"
                     android:orientation="vertical">
 

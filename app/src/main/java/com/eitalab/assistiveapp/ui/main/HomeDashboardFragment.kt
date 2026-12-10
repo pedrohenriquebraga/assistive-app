@@ -7,17 +7,14 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import com.eitalab.assistiveapp.Home
+import com.eitalab.assistiveapp.R
 import com.eitalab.assistiveapp.databinding.FragmentHomeDashboardBinding
-import com.eitalab.assistiveapp.src.services.HistoryRepository
 import com.eitalab.assistiveapp.ui.benchmark.BenchmarkActivity
 
 class HomeDashboardFragment : Fragment() {
 
     private var _binding: FragmentHomeDashboardBinding? = null
     private val binding get() = _binding!!
-
-    private val historyRepo by lazy { HistoryRepository.getInstance(requireContext()) }
-    private val historyListener = { updateStats() }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -31,36 +28,41 @@ class HomeDashboardFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.btnOpenDetection.setOnClickListener {
-            (activity as? Home)?.selectTab(1)
-        }
-
         binding.cardStartDetection.setOnClickListener {
             (activity as? Home)?.selectTab(1)
         }
 
-        binding.cardLastDetection.setOnClickListener {
-            (activity as? Home)?.selectTab(2)
+        val toggleBle = {
+            val homeActivity = activity as? Home
+            if (homeActivity?.isDeviceConnected == true) {
+                homeActivity.disconnectBle()
+            } else {
+                homeActivity?.triggerBleScan()
+            }
         }
 
-        binding.btnConnectBle.setOnClickListener {
-            (activity as? Home)?.triggerBleScan()
+        binding.cardManageDevice.setOnClickListener {
+            toggleBle()
+        }
+
+        binding.cardDeviceStatus.setOnClickListener {
+            toggleBle()
+        }
+
+        binding.btnBleAction.setOnClickListener {
+            toggleBle()
         }
 
         val openBenchmark = {
             startActivity(Intent(requireContext(), BenchmarkActivity::class.java))
         }
         binding.cardBenchmarkHome.setOnClickListener { openBenchmark() }
-        binding.btnOpenBenchmarkHome.setOnClickListener { openBenchmark() }
 
-        historyRepo.addListener(historyListener)
-        updateStats()
         updateBleStatus()
     }
 
     override fun onResume() {
         super.onResume()
-        updateStats()
         updateBleStatus()
     }
 
@@ -68,34 +70,22 @@ class HomeDashboardFragment : Fragment() {
         if (_binding == null) return
         val isConnected = (activity as? Home)?.isDeviceConnected ?: false
         if (isConnected) {
-            binding.chipBleStatus.text = "Conectado"
-            binding.chipBleStatus.setChipBackgroundColorResource(android.R.color.holo_green_dark)
-            binding.tvBleSubtext.text = "Assistive Device conectado e pronto"
-            binding.btnConnectBle.text = "Desconectar"
+            binding.ivStatusDot.setImageResource(R.drawable.bg_dot_green)
+            binding.tvStatusText.text = "Dispositivo conectado"
+            binding.tvDeviceName.text = "Assistive Device"
+            binding.ivBleActionIcon.setImageResource(R.drawable.ic_bluetooth)
+            binding.ivBleActionIcon.imageTintList = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.accent_red))
         } else {
-            binding.chipBleStatus.text = "Desconectado"
-            binding.chipBleStatus.setChipBackgroundColorResource(com.eitalab.assistiveapp.R.color.dark_card)
-            binding.tvBleSubtext.text = "Assistive Device • Pronto para conectar"
-            binding.btnConnectBle.text = "Conectar"
-        }
-    }
-
-    private fun updateStats() {
-        if (_binding == null) return
-        val total = historyRepo.getTotalCount()
-        binding.tvTotalDetections.text = total.toString()
-
-        val last = historyRepo.getLastDetection()
-        if (last != null) {
-            binding.tvLastDetection.text = "${last.label} (${last.getConfidencePercent()}%)"
-        } else {
-            binding.tvLastDetection.text = "Nenhum"
+            binding.ivStatusDot.setImageResource(R.drawable.bg_dot_amber)
+            binding.tvStatusText.text = "Desconectado"
+            binding.tvDeviceName.text = "Assistive Device"
+            binding.ivBleActionIcon.setImageResource(R.drawable.ic_bluetooth)
+            binding.ivBleActionIcon.imageTintList = android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.tab_active_yellow))
         }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        historyRepo.removeListener(historyListener)
         _binding = null
     }
 

@@ -112,8 +112,21 @@ class MainActivity : ComponentActivity() {
 
     private fun setupDetectButton() {
         binding.btDetect.setOnClickListener {
-            if (::capturedImage.isInitialized) {
-                val detections = tf.detect(capturedImage)
+            val imageCopy = synchronized(this) {
+                if (::capturedImage.isInitialized && !capturedImage.isRecycled) {
+                    capturedImage.copy(Bitmap.Config.ARGB_8888, true)
+                } else {
+                    null
+                }
+            }
+            if (imageCopy != null) {
+                val detections = try {
+                    tf.detect(imageCopy)
+                } finally {
+                    if (!imageCopy.isRecycled) {
+                        imageCopy.recycle()
+                    }
+                }
                 if (detections != null && detections.isNotEmpty()) {
                     runOnUiThread {
                         binding.detectionOverlay.setResults(detections)
@@ -257,10 +270,12 @@ class MainActivity : ComponentActivity() {
                 it.setAnalyzer(cameraExecutor) { imageProxy ->
                     try {
                         val newBitmap = utils.capturedImageToBitmap(imageProxy, tf)
-                        if (::capturedImage.isInitialized) {
-                            capturedImage.recycle()
+                        synchronized(this) {
+                            if (::capturedImage.isInitialized && !capturedImage.isRecycled) {
+                                capturedImage.recycle()
+                            }
+                            capturedImage = newBitmap
                         }
-                        capturedImage = newBitmap
                     } catch (e: Exception) {
                         Log.e("ImageAnalyzer", "Erro ao capturar frame: ${e.message}")
                     } finally {
